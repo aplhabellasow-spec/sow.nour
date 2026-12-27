@@ -598,3 +598,603 @@ export const QuranReader: React.FC = () => {
         navigator.mediaSession.playbackState = 'playing';
       } catch (e) {
         console.warn('MediaSession metadata update error:', e);
+        }
+    }
+
+    newAudio.ontimeupdate = () => {
+      setCurrentTime(newAudio.currentTime);
+      setDuration(newAudio.duration || 0);
+      if ('mediaSession' in navigator && newAudio.duration && !isNaN(newAudio.duration)) {
+        try {
+          navigator.mediaSession.setPositionState({
+            duration: newAudio.duration,
+            playbackRate: newAudio.playbackRate || 1,
+            position: newAudio.currentTime,
+          });
+        } catch {}
+      }
+    };
+
+    newAudio.onended = () => {
+      if (audioRepeatMode === 'one') {
+        playFullSurah(surahNum);
+      } else if (audioRepeatMode === 'all' || autoPlayNextPage) {
+        if (surahNum < 114) {
+          playFullSurah(surahNum + 1);
+        } else {
+          playFullSurah(1);
+        }
+      } else {
+        setIsPlaying(false);
+        setIsFullSurahPlaying(false);
+      }
+    };
+
+    newAudio.onerror = () => {
+      // Fallback: switch to verse-by-verse continuous playback
+      setSelectedSurahNumber(surahNum);
+      setIsFullSurahPlaying(false);
+      fetchSurahVerses(surahNum, selectedReciter.identifier).then((v) => {
+        setSurahVerses(v);
+        playVerseAtIndex(0);
+      });
+    };
+
+    const playPromise = newAudio.play();
+    if (playPromise !== undefined) {
+      playPromise.catch((err) => {
+        if (err.name !== 'AbortError' && !err.message?.includes('interrupted')) {
+          console.warn('Full surah audio playback error:', err);
+        }
+      });
+    }
+  };
+
+  const handleSeekAudioTime = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const targetTime = parseFloat(e.target.value);
+    if (audioRef.current) {
+      audioRef.current.currentTime = targetTime;
+      setCurrentTime(targetTime);
+    }
+  };
+
+  // Reciter selection handler
+  const handleSelectReciter = (id: string) => {
+    setSelectedReciterId(id);
+    localStorage.setItem('quran_selected_reciter', id);
+    setShowReciterModal(false);
+    stopAudio();
+  };
+
+  // Audio Playback logic
+  const playVerseAtIndex = (index: number) => {
+    setIsFullSurahPlaying(false);
+    const versesList = activeReadingMode === 'pages' ? pageVerses : surahVerses;
+    if (index < 0 || index >= versesList.length) {
+      if (activeReadingMode === 'pages' && autoPlayNextPage && currentPage < 604) {
+        setCurrentPage((prev) => prev + 1);
+      } else {
+        setIsPlaying(false);
+        setCurrentPlayingIndex(null);
+      }
+      return;
+    }
+
+    const verse = versesList[index];
+    if (!verse?.audioUrl) return;
+
+    if (audioRef.current) {
+      safePauseAudio(audioRef.current);
+    }
+
+    const newAudio = new Audio(verse.audioUrl);
+    newAudio.preload = 'auto';
+    audioRef.current = newAudio;
+    newAudio.playbackRate = playbackSpeed;
+    newAudio.volume = isMuted ? 0 : volume;
+    setCurrentPlayingIndex(index);
+    setIsPlaying(true);
+
+    // Update MediaSession metadata for background OS notification / lockscreen player
+    if ('mediaSession' in navigator) {
+      try {
+        const titleText =
+          activeReadingMode === 'pages'
+            ? `Page ${currentPage} - Verset ${verse.verseNumber || index + 1}`
+            : `Sourate ${selectedSurahInfo?.nameFrench || ''} - Verset ${verse.verseNumber || index + 1}`;
+
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: titleText,
+          artist: `Cheikh ${selectedReciter.nameFr} (${selectedReciter.nameAr})`,
+          album: 'القرآن الكريم - Le Saint Coran',
+          artwork: [
+            { src: 'https://cdn-icons-png.flaticon.com/512/3655/3655584.png', sizes: '96x96', type: 'image/png' },
+            { src: 'https://cdn-icons-png.flaticon.com/512/3655/3655584.png', sizes: '128x128', type: 'image/png' },
+            { src: 'https://cdn-icons-png.flaticon.com/512/3655/3655584.png', sizes: '192x192', type: 'image/png' },
+            { src: 'https://cdn-icons-png.flaticon.com/512/3655/3655584.png', sizes: '512x512', type: 'image/png' },
+          ],
+        });
+        navigator.mediaSession.playbackState = 'playing';
+      } catch (e) {
+        console.warn('MediaSession metadata update error:', e);
+      }
+    }
+
+    newAudio.ontimeupdate = () => {
+      setCurrentTime(newAudio.currentTime);
+      setDuration(newAudio.duration || 0);
+      if ('mediaSession' in navigator && newAudio.duration && !isNaN(newAudio.duration)) {
+        try {
+          navigator.mediaSession.setPositionState({
+            duration: newAudio.duration,
+            playbackRate: newAudio.playbackRate || 1,
+            position: newAudio.currentTime,
+          });
+        } catch {}
+      }
+    };
+
+    newAudio.onerror = () => {
+      if (index + 1 < versesList.length) {
+        setTimeout(() => playVerseAtIndex(index + 1), 500);
+      } else {
+        setIsPlaying(false);
+        setCurrentPlayingIndex(null);
+      }
+    };
+
+    const playPromise = newAudio.play();
+    if (playPromise !== undefined) {
+      playPromise.catch((err) => {
+        if (err.name !== 'AbortError' && !err.message?.includes('interrupted')) {
+          if (index + 1 < versesList.length) {
+            setTimeout(() => playVerseAtIndex(index + 1), 500);
+          } else {
+            setIsPlaying(false);
+          }
+        }
+      });
+    }
+
+    newAudio.onended = () => {
+      if (index + 1 < versesList.length) {
+        playVerseAtIndex(index + 1);
+      } else {
+        if (activeReadingMode === 'pages' && autoPlayNextPage && currentPage < 604) {
+          setCurrentPage((prev) => prev + 1);
+        } else {
+          setIsPlaying(false);
+          setCurrentPlayingIndex(null);
+        }
+      }
+    };
+  };
+
+  const togglePlayPause = () => {
+    if (isFullSurahPlaying && audioRef.current) {
+      if (isPlaying) {
+        safePauseAudio(audioRef.current);
+        setIsPlaying(false);
+      } else {
+        const playPromise = audioRef.current.play();
+        if (playPromise !== undefined) {
+          playPromise
+            .then(() => setIsPlaying(true))
+            .catch((err) => {
+              if (err.name !== 'AbortError' && !err.message?.includes('interrupted')) {
+                console.warn('Playback error:', err);
+              }
+              setIsPlaying(false);
+            });
+        }
+      }
+      return;
+    }
+
+    const versesList = activeReadingMode === 'pages' ? pageVerses : surahVerses;
+    if (!audioRef.current) {
+      if (activeReadingMode === 'audio') {
+        playFullSurah(audioSurahNumber);
+      } else if (versesList.length > 0) {
+        playVerseAtIndex(0);
+      }
+      return;
+    }
+
+    if (isPlaying) {
+      safePauseAudio(audioRef.current);
+      setIsPlaying(false);
+    } else {
+      const playPromise = audioRef.current.play();
+      if (playPromise !== undefined) {
+        playPromise
+          .then(() => setIsPlaying(true))
+          .catch((err) => {
+            if (err.name !== 'AbortError' && !err.message?.includes('interrupted')) {
+              console.warn('Playback error:', err);
+            }
+            setIsPlaying(false);
+          });
+      }
+    }
+  };
+
+  const stopAudio = () => {
+    if (audioRef.current) {
+      safePauseAudio(audioRef.current);
+      audioRef.current = null;
+    }
+    setIsPlaying(false);
+    setIsFullSurahPlaying(false);
+    setCurrentPlayingIndex(null);
+    if ('mediaSession' in navigator) {
+      try {
+        navigator.mediaSession.playbackState = 'none';
+      } catch {}
+    }
+  };
+
+  const toggleSurahBookmark = (surahNum: number, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    let updated: number[];
+    if (bookmarkedSurahs.includes(surahNum)) {
+      updated = bookmarkedSurahs.filter((num) => num !== surahNum);
+    } else {
+      updated = [...bookmarkedSurahs, surahNum];
+    }
+    setBookmarkedSurahs(updated);
+    localStorage.setItem('quran_bookmarked_surahs', JSON.stringify(updated));
+  };
+
+  // Helper theme styles for Mushaf page reader
+  const getThemeContainerClasses = () => {
+    switch (readingTheme) {
+      case 'sepia':
+        return 'bg-[#FAF5E8] border-[#E8DCC4] text-[#2C221E]';
+      case 'dark':
+        return 'bg-[#161C1B] border-[#253330] text-[#E3EBE9]';
+      case 'light':
+      default:
+        return 'bg-[#FFFFFF] border-stone-200 text-stone-900';
+    }
+  };
+
+  const getThemeTextArabicClasses = () => {
+    switch (readingTheme) {
+      case 'sepia':
+        return 'text-[#1C3E35]';
+      case 'dark':
+        return 'text-[#4ADE80]';
+      case 'light':
+      default:
+        return 'text-teal-950';
+    }
+  };
+
+  const getArabicFontSizeClass = () => {
+    switch (fontSize) {
+      case 'normal':
+        return 'text-2xl sm:text-3xl leading-[2.3]';
+      case 'large':
+        return 'text-3xl sm:text-4xl leading-[2.5]';
+      case 'xlarge':
+        return 'text-4xl sm:text-5xl leading-[2.8]';
+    }
+  };
+
+  // Share current Mushaf page with direct link
+  const handleSharePage = async () => {
+    const surahNames = currentSurahsOnPage.map((s) => s.nameFrench).join(', ');
+    const shareText = `القرآن الكريم - Page ${currentPage} (${surahNames})`;
+    let shareUrl = window.location.href;
+
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('page', String(currentPage));
+      url.searchParams.delete('surah');
+      shareUrl = url.toString();
+    } catch {
+      shareUrl = window.location.href;
+    }
+
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: 'القرآن الكريم - Le Saint Coran',
+          text: shareText,
+          url: shareUrl,
+        });
+      } catch (err) {
+        if ((err as Error).name !== 'AbortError') {
+          copyPageLink(shareText, shareUrl);
+        }
+      }
+    } else {
+      copyPageLink(shareText, shareUrl);
+    }
+  };
+
+  // Share current Surah with direct link
+  const handleShareSurah = async () => {
+    if (!selectedSurahInfo) return;
+    const shareText = `القرآن الكريم - Sourate ${selectedSurahInfo.nameFrench} (${selectedSurahInfo.nameArabic})`;
+    let shareUrl = window.location.href;
+
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('surah', String(selectedSurahInfo.number));
+      url.searchParams.delete('page');
+      shareUrl = url.toString();
+    } catch {
+      shareUrl = window.location.href;
+    }
+
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: 'القرآن الكريم - Le Saint Coran',
+          text: shareText,
+          url: shareUrl,
+        });
+      } catch (err) {
+        if ((err as Error).name !== 'AbortError') {
+          copyPageLink(shareText, shareUrl);
+        }
+      }
+    } else {
+      copyPageLink(shareText, shareUrl);
+    }
+  };
+
+  const copyPageLink = (text: string, url: string) => {
+    navigator.clipboard.writeText(`${text}\n${url}`);
+    setShareCopied(true);
+    setTimeout(() => setShareCopied(false), 3000);
+  };
+
+  return (
+    <div className="space-y-6 animate-fade-in max-w-[1700px] w-full mx-auto pb-28">
+      {/* Main Mode Toggle Header Banner */}
+      <div className="bg-stone-900 rounded-[2.5rem] p-6 sm:p-8 text-white shadow-xl border border-stone-800 relative overflow-hidden">
+        <div className="absolute -right-12 -bottom-12 w-64 h-64 bg-teal-500/10 rounded-full blur-3xl pointer-events-none" />
+
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative z-10">
+          <div className="flex items-center gap-5">
+            <div className="w-16 h-16 sm:w-20 sm:h-20 bg-gradient-to-br from-teal-500 to-emerald-700 rounded-3xl flex items-center justify-center flex-shrink-0 shadow-lg border border-teal-400/30">
+              <BookOpen className="w-8 h-8 sm:w-10 sm:h-10 text-white" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h1 className="text-3xl sm:text-4xl font-serif font-bold text-white tracking-tight">
+                  Le Saint Coran
+                </h1>
+                <span className="px-3 py-1 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/40 text-xs font-bold font-arabic">
+                  ٦٠٤ صَفْحَة • ١١٤ سُورَة
+                </span>
+              </div>
+              <p className="text-stone-300 text-xs sm:text-sm mt-1 font-medium max-w-xl">
+                Lecture complète page par page (604 pages du Madani Mushaf) et 114 sourates avec récitations des grands Cheikhs.
+              </p>
+            </div>
+          </div>
+
+          {/* Mode Selector Tabs (604 Pages vs 114 Sourates vs Recherche Versets) */}
+          <div className="flex flex-wrap items-center gap-2 bg-stone-800/90 p-1.5 rounded-2xl border border-stone-700/80 self-start lg:self-center">
+            <button
+              onClick={() => setActiveReadingMode('pages')}
+              className={`flex items-center gap-2 px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl font-serif font-bold text-xs sm:text-sm transition-all ${
+                activeReadingMode === 'pages'
+                  ? 'bg-gradient-to-r from-amber-400 to-amber-500 text-teal-950 shadow-md scale-[1.02]'
+                  : 'text-stone-300 hover:text-white hover:bg-stone-700/60'
+              }`}
+            >
+              <Layers className="w-4 h-4" />
+              <span>604 Pages</span>
+            </button>
+
+            <button
+              onClick={() => setActiveReadingMode('surahs')}
+              className={`flex items-center gap-2 px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl font-serif font-bold text-xs sm:text-sm transition-all ${
+                activeReadingMode === 'surahs'
+                  ? 'bg-gradient-to-r from-teal-600 to-emerald-600 text-white shadow-md scale-[1.02]'
+                  : 'text-stone-300 hover:text-white hover:bg-stone-700/60'
+              }`}
+            >
+              <Grid className="w-4 h-4" />
+              <span>114 Sourates</span>
+            </button>
+
+            <button
+              onClick={() => setActiveReadingMode('search')}
+              className={`flex items-center gap-2 px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl font-serif font-bold text-xs sm:text-sm transition-all ${
+                activeReadingMode === 'search'
+                  ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-teal-950 shadow-md scale-[1.02]'
+                  : 'text-stone-300 hover:text-white hover:bg-stone-700/60'
+              }`}
+            >
+              <Search className="w-4 h-4" />
+              <span>Recherche de Versets</span>
+            </button>
+
+            <button
+              onClick={() => setActiveReadingMode('audio')}
+              className={`flex items-center gap-2 px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl font-serif font-bold text-xs sm:text-sm transition-all ${
+                activeReadingMode === 'audio'
+                  ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-md scale-[1.02]'
+                  : 'text-stone-300 hover:text-white hover:bg-stone-700/60'
+              }`}
+            >
+              <Radio className="w-4 h-4 text-emerald-300" />
+              <span>Studio Audio</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Saved Bookmark Banner Alert */}
+        {savedBookmarkPage && (
+          <div className="mt-6 pt-4 border-t border-stone-800/90 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2 text-amber-300 font-semibold">
+              <BookmarkCheck className="w-4 h-4 text-amber-400" />
+              <span>Votre marque-page enregistré : Page {savedBookmarkPage} ({getJuzForPage(savedBookmarkPage).nameFrench})</span>
+            </div>
+            {currentPage !== savedBookmarkPage && (
+              <button
+                onClick={() => {
+                  setCurrentPage(savedBookmarkPage);
+                  setActiveReadingMode('pages');
+                }}
+                className="px-3.5 py-1.5 bg-amber-400/20 hover:bg-amber-400/30 text-amber-300 rounded-xl border border-amber-400/40 font-bold transition-colors flex items-center gap-1.5"
+              >
+                <span>Reprendre la lecture à la page {savedBookmarkPage}</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* MODE 1: 604 PAGES READABLE MUSHAF */}
+      {activeReadingMode === 'pages' && (
+        <div className="space-y-6">
+          {/* Top Page Control Toolbar */}
+          <div className="bg-white p-4 sm:p-5 rounded-3xl border border-stone-200 shadow-sm space-y-4">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              {/* Page Flipping Buttons */}
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={goToPrevPage}
+                  disabled={currentPage === 1}
+                  className="flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-stone-100 hover:bg-teal-50 hover:text-teal-900 border border-stone-200 text-stone-700 font-bold text-xs disabled:opacity-40 transition-colors"
+                  title="Page précédente (Madani Mushaf)"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                  <span>Page Prec ({currentPage > 1 ? currentPage - 1 : 1})</span>
+                </button>
+
+                {/* Page Jump Direct Input */}
+                <form onSubmit={handlePageJumpSubmit} className="flex items-center gap-1">
+                  <span className="text-xs text-stone-500 font-semibold hidden sm:inline">Page</span>
+                  <input
+                    type="number"
+                    min="1"
+                    max="604"
+                    placeholder={`${currentPage}`}
+                    value={pageJumpInput}
+                    onChange={(e) => setPageJumpInput(e.target.value)}
+                    className="w-16 px-2.5 py-2 text-center bg-stone-50 border border-stone-300 rounded-xl text-stone-900 font-bold text-sm focus:outline-none focus:border-teal-600"
+                  />
+                  <span className="text-xs text-stone-500 font-bold">/ 604</span>
+                  <button
+                    type="submit"
+                    className="px-3 py-2 bg-teal-900 text-white rounded-xl text-xs font-bold hover:bg-teal-800 transition-colors"
+                  >
+                    Aller
+                  </button>
+                </form>
+
+                <button
+                  onClick={goToNextPage}
+                  disabled={currentPage === 604}
+                  className="flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-teal-900 hover:bg-teal-800 text-white font-bold text-xs disabled:opacity-40 transition-colors shadow-xs"
+                  title="Page suivante (Madani Mushaf)"
+                >
+                  <span>Page Suiv ({currentPage < 604 ? currentPage + 1 : 604})</span>
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Quick Jump Dropdowns: Select Juz or Surah */}
+              <div className="flex flex-wrap items-center gap-2">
+                {/* Juz Selector */}
+                <select
+                  value={currentJuz.juzNumber}
+                  onChange={(e) => {
+                    const juzNum = parseInt(e.target.value, 10);
+                    const j = JUZ_LIST.find((item) => item.juzNumber === juzNum);
+                    if (j) setCurrentPage(j.startPage);
+                  }}
+                  className="px-3 py-2 bg-amber-50 border border-amber-200 rounded-2xl text-amber-950 font-semibold text-xs focus:outline-none cursor-pointer"
+                >
+                  {JUZ_LIST.map((j) => (
+                    <option key={j.juzNumber} value={j.juzNumber}>
+                      {j.nameFrench} - {j.nameArabic}
+                    </option>
+                  ))}
+                </select>
+
+                {/* Surah Selector */}
+                <select
+                  value={currentSurahsOnPage[0]?.number || 1}
+                  onChange={(e) => jumpToSurahPage(parseInt(e.target.value, 10))}
+                  className="px-3 py-2 bg-teal-50 border border-teal-200 rounded-2xl text-teal-950 font-semibold text-xs focus:outline-none cursor-pointer"
+                >
+                  {SURAHS_LIST.map((s) => (
+                    <option key={s.number} value={s.number}>
+                      N°{s.number} - {s.nameFrench} ({s.nameArabic}) • Page {s.startPage}
+                    </option>
+                  ))}
+                </select>
+
+                {/* Marque-Page Bookmark Button */}
+                <button
+                  onClick={toggleSaveBookmarkPage}
+                  className={`flex items-center gap-1.5 px-3.5 py-2 rounded-2xl border text-xs font-bold transition-all ${
+                    savedBookmarkPage === currentPage
+                      ? 'bg-amber-400 text-teal-950 border-amber-500 shadow-sm'
+                      : 'bg-stone-50 text-stone-700 border-stone-200 hover:bg-stone-100'
+                  }`}
+                  title={savedBookmarkPage === currentPage ? 'Page enregistrée comme marque-page' : 'Marquer cette page'}
+                >
+                  <Bookmark className={`w-4 h-4 ${savedBookmarkPage === currentPage ? 'fill-teal-950' : ''}`} />
+                  <span className="hidden sm:inline">
+                    {savedBookmarkPage === currentPage ? 'Marque-page actif' : 'Marquer cette page'}
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            {/* Sub-bar: Customization Toggles (Theme, Font Size, Translation, Layout Mode) */}
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-stone-100 text-xs">
+              <div className="flex items-center gap-3 flex-wrap">
+                {/* Theme Selector */}
+                <div className="flex items-center gap-1 bg-stone-100 p-1 rounded-2xl border border-stone-200">
+                  <button
+                    onClick={() => {
+                      setReadingTheme('sepia');
+                      localStorage.setItem('quran_theme', 'sepia');
+                    }}
+                    className={`px-3 py-1 rounded-xl font-bold text-[11px] transition-colors ${
+                      readingTheme === 'sepia' ? 'bg-[#FAF5E8] text-[#2C221E] shadow-xs border border-[#E8DCC4]' : 'text-stone-600'
+                    }`}
+                  >
+                    Parchemin
+                  </button>
+                  <button
+                    onClick={() => {
+                      setReadingTheme('light');
+                      localStorage.setItem('quran_theme', 'light');
+                    }}
+                    className={`px-3 py-1 rounded-xl font-bold text-[11px] transition-colors ${
+                      readingTheme === 'light' ? 'bg-white text-stone-900 shadow-xs border border-stone-200' : 'text-stone-600'
+                    }`}
+                  >
+                    Blanc
+                  </button>
+                  <button
+                    onClick={() => {
+                      setReadingTheme('dark');
+                      localStorage.setItem('quran_theme', 'dark');
+                    }}
+                    className={`px-3 py-1 rounded-xl font-bold text-[11px] transition-colors ${
+                      readingTheme === 'dark' ? 'bg-[#161C1B] text-[#4ADE80] shadow-xs border border-[#253330]' : 'text-stone-600'
+                    }`}
+                  >
+                    Nuit 🌙
+                  </button>
+                </div>
+
+                {/* Layout Mode */}
+                <div className="flex items-center gap-1 bg-stone-100 p-1 rounded-2xl border border-stone-200">
+                  <button
+                    onClick={() => setMushafLayoutMode('mushaf')}
+                    className={`px-3 py-1 rounded-xl font-bold text-[11px] transition-colors ${
