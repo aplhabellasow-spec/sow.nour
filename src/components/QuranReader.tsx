@@ -281,7 +281,7 @@ export const QuranReader: React.FC = () => {
   // Load Next Page in Continuous Scroll Flow
   const loadNextContinuousPage = async () => {
     if (isLoadingMorePages || continuousPages.length === 0) return;
-    const lastPageNum = continuousPages[continuousPages.length - 1].pageNum;
+    const lastPageNum  = continuousPages[continuousPages.length - 1].pageNum;
     if (lastPageNum >= 604) return;
 
     setIsLoadingMorePages(true);
@@ -354,7 +354,7 @@ export const QuranReader: React.FC = () => {
           navigator.mediaSession.playbackState = 'none';
         }
       } catch (e) {
-        console.warn('MediaSession playbackState sync error:', e);
+         console. warn('MediaSession playbackState sync error:', e);
       }
     }
   }, [isPlaying, currentPlayingIndex, isFullSurahPlaying]);
@@ -1798,3 +1798,618 @@ mushafLayoutMode === 'mushaf' ? 'bg-teal-900 text-white shadow-xs' : 'text-stone
                   </button>
                 )}
               </div>
+            <button
+                type="submit"
+                disabled={isSearchingVerses || !verseSearchInput.trim()}
+                className="px-6 py-3.5 bg-gradient-to-r from-teal-900 to-emerald-900 hover:from-teal-800 hover:to-emerald-800 text-white font-bold rounded-2xl text-sm transition-all shadow-md disabled:opacity-50 shrink-0"
+              >
+                {isSearchingVerses ? 'Recherche...' : 'Rechercher'}
+              </button>
+            </form>
+
+            {/* Quick Suggestion Chips */}
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-2 text-xs">
+              <span className="text-stone-500 font-bold">Recherches suggérées :</span>
+              {[
+                { label: 'Ayat al-Kursi (2:255)', query: '2:255' },
+                { label: 'Sourate Yasin (36:1)', query: '36:1' },
+                { label: 'Le Paradis', query: 'paradis' },
+                { label: 'La Lumière', query: 'lumière' },
+                { label: 'Le Pardon', query: 'pardon' },
+                { label: 'La Prière', query: 'prière' },
+                { label: 'الرحمة (Méricorde)', query: 'الرحمة' },
+              ].map((chip) => (
+                <button
+                  key={chip.label}
+                  onClick={() => handleExecuteVerseSearch(chip.query)}
+                  className="px-3 py-1.5 bg-stone-100 hover:bg-amber-100 text-stone-700 hover:text-teal-950 border border-stone-200 hover:border-amber-300 rounded-xl font-medium transition-colors"
+                >
+                  {chip.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Search Results Display Section */}
+          {isSearchingVerses ? (
+            <div className="py-20 text-center bg-white rounded-[2.5rem] border border-stone-200 space-y-3">
+              <div className="w-10 h-10 border-3 border-teal-700 border-t-transparent rounded-full animate-spin mx-auto" />
+              <p className="text-stone-700 font-serif font-bold text-base">
+                Recherche dans l'ensemble des 6 236 versets du Coran...
+              </p>
+            </div>
+          ) : hasSearchedVerses ? (
+            verseSearchResults.length === 0 ? (
+              <div className="py-16 text-center bg-white rounded-[2.5rem] border border-stone-200 p-8 space-y-3">
+                <p className="text-xl font-serif font-bold text-stone-800">Aucun verset correspondant trouvé</p>
+                <p className="text-sm text-stone-500 max-w-md mx-auto font-medium">
+                  Essayez avec un autre mot-clé (ex: "paradis", "paix", "lumière", "pardon") ou une référence de verset comme <code className="bg-stone-100 px-1 py-0.5 rounded">2:255</code>.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between text-xs font-serif font-bold text-stone-600 px-2">
+                  <span>{verseSearchResults.length} verset(s) trouvé(s)</span>
+                  <span className="text-amber-800">Résultats ordonnés par pertinence</span>
+                </div>
+
+                <div className="space-y-4">
+                  {verseSearchResults.map((match, idx) => (
+                    <div
+                      key={`search-${match.surahNumber}-${match.numberInSurah}-${idx}`}
+                      className="p-6 sm:p-8 bg-white rounded-[2.5rem] border border-stone-200 shadow-sm hover:border-teal-600 transition-all space-y-4"
+                    >
+                      {/* Match Header */}
+                      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-100 pb-4">
+                        <div className="flex items-center gap-3">
+                          <span className="px-3.5 py-1.5 rounded-2xl bg-teal-900 text-white font-serif font-bold text-xs">
+                            Sourate {match.surahNameFrench} ({match.surahNumber}) • Verset {match.numberInSurah}
+                          </span>
+                          <span className="text-xs font-bold text-amber-800 bg-amber-50 px-3 py-1 rounded-xl border border-amber-200">
+                            Page {match.page} (Juz {match.juz})
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={() => {
+                              setCurrentPage(match.page);
+                              setActiveReadingMode('pages');
+                            }}
+                            className="px-3.5 py-1.5 bg-amber-400 hover:bg-amber-300 text-teal-950 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors"
+                          >
+                            <BookOpen className="w-3.5 h-3.5" />
+                            <span>Aller à la Page {match.page}</span>
+                          </button>
+
+                          <button
+                            onClick={() => {
+                              setSelectedSurahNumber(match.surahNumber);
+                              setActiveReadingMode('surahs');
+                            }}
+                            className="px-3.5 py-1.5 bg-teal-50 hover:bg-teal-100 text-teal-900 border border-teal-200 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors"
+                          >
+                            <span>Voir Sourate</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Arabic Text */}
+                      {match.arabicText && (
+                        <div className="text-right dir-rtl py-2">
+                          <p className={`font-arabic text-teal-950 font-bold ${getArabicFontSizeClass()}`}>
+                            {match.arabicText} ﴿{match.numberInSurah}﴾
+                          </p>
+                        </div>
+                      )}
+
+                      {/* French Translation */}
+                      {match.frenchTranslation && (
+                        <p className="text-stone-800 text-sm sm:text-base leading-relaxed font-sans border-t border-stone-100 pt-3">
+                          {match.frenchTranslation}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )
+          ) : null}
+        </div>
+      )}
+
+      {/* MODE 4: DEDICATED STUDIO AUDIO CORANIQUE */}
+      {activeReadingMode === 'audio' && (
+        <div className="space-y-6">
+          {/* Audio Header & Cheikh Selector Bar */}
+          <div className="bg-gradient-to-r from-stone-900 via-teal-950 to-stone-900 text-white p-6 sm:p-8 rounded-[2.5rem] border border-stone-800 shadow-xl space-y-6">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 border-b border-stone-800 pb-6">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <span className="px-3 py-1 bg-amber-400/20 text-amber-300 border border-amber-400/40 text-xs font-bold rounded-full flex items-center gap-1.5">
+                    <Radio className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
+                    <span>Studio Audio Indépendant</span>
+                  </span>
+                  <span className="text-xs text-stone-400 font-medium">114 Sourates Audio HQ</span>
+                </div>
+                <h2 className="text-2xl sm:text-3xl font-serif font-bold text-white flex items-center gap-3 pt-1">
+                  <span>Écoute Récitations des Cheikhs</span>
+                </h2>
+                <p className="text-xs sm:text-sm text-stone-300 font-medium max-w-2xl">
+                  Sélectionnez votre Cheikh récitateur préféré et écoutez les sourates du Coran en version audio complète ou par versets.
+                </p>
+              </div>
+
+              {/* Active Reciter Chip + Change Button */}
+              <div className="bg-stone-800/90 border border-stone-700 p-4 rounded-3xl flex items-center justify-between gap-4 shrink-0 shadow-md">
+                <div className="flex items-center gap-3">
+                  <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-amber-400 to-amber-500 text-teal-950 flex items-center justify-center font-bold text-xl shadow-sm">
+                    🎙️
+                  </div>
+                  <div>
+                    <div className="text-xs text-stone-400 font-medium">Récitateur actif :</div>
+                    <div className="font-serif font-bold text-white text-sm">{selectedReciter.nameFr}</div>
+                    <div className="font-arabic text-amber-300 text-xs">{selectedReciter.nameAr}</div>
+                  </div>
+                </div>
+
+                <button
+                  onClick={() => setShowReciterModal(true)}
+                  className="px-4 py-2.5 bg-amber-400 hover:bg-amber-300 text-teal-950 font-bold rounded-2xl text-xs transition-all shadow-sm flex items-center gap-1.5"
+                >
+                  <Users className="w-4 h-4" />
+                  <span>Changer récitateur</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Featured Main Audio Player Card */}
+            <div className="bg-stone-900/90 border border-amber-500/30 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6 relative overflow-hidden">
+              <div className="absolute right-0 top-0 transform translate-x-12 -translate-y-12 w-48 h-48 bg-amber-400/10 rounded-full blur-2xl pointer-events-none" />
+
+              <div className="flex flex-col md:flex-row items-center gap-6 relative z-10">
+                {/* Artwork */}
+                <div className="w-28 h-28 sm:w-36 sm:h-36 rounded-3xl bg-gradient-to-br from-amber-400 via-amber-500 to-amber-600 text-teal-950 flex flex-col items-center justify-center p-4 text-center shadow-lg border-2 border-amber-300/60 shrink-0">
+                  <span className="font-arabic font-bold text-2xl sm:text-3xl drop-shadow-xs">القرآن الكريم</span>
+                  <span className="text-xs font-serif font-bold text-teal-950 mt-1">Sourate {audioSurahInfo.number}</span>
+                </div>
+
+                {/* Track Details & Timeline */}
+                <div className="flex-1 w-full space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-3">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="px-2.5 py-0.5 rounded-lg bg-teal-900/80 text-teal-200 text-xs font-bold border border-teal-700/60">
+                          N° {audioSurahInfo.number}
+                        </span>
+                        <span className="px-2.5 py-0.5 rounded-lg bg-stone-800 text-stone-300 text-xs font-medium border border-stone-700">
+                          {audioSurahInfo.revelationType === 'Meccan' ? '🕋 Mecquoise' : '🕌 Médinoise'} • {audioSurahInfo.versesCount} versets
+                        </span>
+                      </div>
+                      <h3 className="text-2xl sm:text-3xl font-serif font-bold text-white mt-1">
+                        Sourate {audioSurahInfo.nameFrench} <span className="font-arabic text-amber-300 text-2xl sm:text-3xl font-normal ml-2">({audioSurahInfo.nameArabic})</span>
+                      </h3>
+                    </div>
+
+                    <a
+                      href={`https://cdn.islamic.network/quran/audio-surah/128/${selectedReciter.identifier}/${audioSurahInfo.number}.mp3`}
+                      download={`Sourate_${audioSurahInfo.number}_${audioSurahInfo.nameFrench}.mp3`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="px-3.5 py-2 bg-stone-800 hover:bg-stone-700 text-stone-300 hover:text-white rounded-xl text-xs font-semibold border border-stone-700 transition-colors flex items-center gap-1.5"
+                      title="Télécharger le fichier MP3 de cette sourate"
+                    >
+                      <Download className="w-4 h-4 text-amber-400" />
+                      <span className="hidden sm:inline">Télécharger MP3</span>
+                    </a>
+                  </div>
+
+                  {/* Seek Bar Slider */}
+                  <div className="space-y-1.5">
+                    <input
+                      type="range"
+                      min="0"
+                      max={duration || 100}
+                      step="0.1"
+                      value={currentTime || 0}
+                      onChange={handleSeekAudioTime}
+                      className="w-full h-2 bg-stone-800 rounded-lg appearance-none cursor-pointer accent-amber-400 focus:outline-none"
+                    />
+                    <div className="flex justify-between text-xs font-mono font-medium text-stone-400">
+                      <span>{formatAudioTime(currentTime)}</span>
+                      <span>{formatAudioTime(duration)}</span>
+                    </div>
+                  </div>
+
+                  {/* Playback Controls Row */}
+                  <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
+                    <div className="flex items-center gap-3">
+                      <button
+                        onClick={() => playFullSurah(Math.max(1, audioSurahNumber - 1))}
+                        disabled={audioSurahNumber === 1}
+                        className="p-3 rounded-2xl bg-stone-800 hover:bg-stone-700 text-stone-300 disabled:opacity-30 border border-stone-700 transition-colors"
+                        title="Sourate précédente"
+                      >
+                        <SkipBack className="w-5 h-5" />
+                      </button>
+
+                      <button
+                        onClick={() => {
+                          if (isFullSurahPlaying) {
+                            togglePlayPause();
+                          } else {
+                            playFullSurah(audioSurahNumber);
+                          }
+                        }}
+                        className="px-8 py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-teal-950 font-serif font-bold text-base shadow-lg transition-all scale-[1.02] active:scale-95 flex items-center gap-2"
+                      >
+                        {isPlaying && isFullSurahPlaying ? (
+                          <>
+                            <Pause className="w-6 h-6 fill-current" />
+                            <span>Pause</span>
+                          </>
+                        ) : (
+                          <>
+                            <Play className="w-6 h-6 fill-current" />
+                            <span>Écouter Sourate {audioSurahInfo.number}</span>
+                          </>
+                        )}
+                      </button>
+
+                      <button
+                        onClick={() => playFullSurah(Math.min(114, audioSurahNumber + 1))}
+                        disabled={audioSurahNumber === 114}
+                        className="p-3 rounded-2xl bg-stone-800 hover:bg-stone-700 text-stone-300 disabled:opacity-30 border border-stone-700 transition-colors"
+                        title="Sourate suivante"
+                      >
+                        <SkipForward className="w-5 h-5" />
+                      </button>
+                    </div>
+
+                    {/* Speed & Repeat Options */}
+                    <div className="flex items-center gap-3 text-xs">
+                      {/* Repeat Mode Toggle */}
+                      <button
+                        onClick={() => {
+                          if (audioRepeatMode === 'none') setAudioRepeatMode('one');
+                          else if (audioRepeatMode === 'one') setAudioRepeatMode('all');
+                          else setAudioRepeatMode('none');
+                        }}
+                        className={`px-3 py-2 rounded-xl font-bold border flex items-center gap-1.5 transition-colors ${
+                          audioRepeatMode !== 'none'
+                            ? 'bg-amber-400/20 text-amber-300 border-amber-400/50'
+                            : 'bg-stone-800 text-stone-400 border-stone-700 hover:text-stone-200'
+                        }`}
+                        title="Mode de répétition audio"
+                      >
+                        <span>Répétition : {audioRepeatMode === 'none' ? 'Désactivée' : audioRepeatMode === 'one' ? 'Cette sourate' : 'Tout enchaîner'}</span>
+                      </button>
+
+                      {/* Speed Selector */}
+                      <select
+                        value={playbackSpeed}
+                        onChange={(e) => setPlaybackSpeed(parseFloat(e.target.value))}
+                        className="bg-stone-800 text-stone-300 border border-stone-700 rounded-xl px-2.5 py-2 font-bold focus:outline-none text-xs"
+                      >
+                        <option value={0.75}>0.75x</option>
+                        <option value={1.0}>1.0x (Normal)</option>
+                        <option value={1.25}>1.25x</option>
+                        <option value={1.5}>1.5x</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Audio Catalog & Directory for all 114 Surahs */}
+          <div className="bg-white p-6 sm:p-8 rounded-[2.5rem] border border-stone-200 shadow-sm space-y-6">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-stone-100 pb-4">
+              <div>
+                <h3 className="text-xl sm:text-2xl font-serif font-bold text-stone-900 flex items-center gap-2">
+                  <Radio className="w-5 h-5 text-amber-500" />
+                  <span>Catalogue Audio des 114 Sourates</span>
+                </h3>
+                <p className="text-xs text-stone-500 font-medium">
+                  Cliquez sur n'importe quelle sourate pour lancer l'écoute instantanée avec Cheikh {selectedReciter.nameFr}
+                </p>
+              </div>
+
+              {/* Audio Directory Search Bar */}
+              <div className="relative w-full md:w-80">
+                <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-3.5" />
+                <input
+                  type="text"
+                  placeholder="Rechercher une sourate à écouter..."
+                  value={audioSearchInput}
+                  onChange={(e) => setAudioSearchInput(e.target.value)}
+                  className="w-full pl-10 pr-4 py-2.5 bg-stone-50 border border-stone-200 rounded-2xl text-stone-900 text-xs font-semibold focus:outline-none focus:border-teal-700"
+                />
+                {audioSearchInput && (
+                  <button
+                    onClick={() => setAudioSearchInput('')}
+                    className="absolute right-3 top-3 text-stone-400 hover:text-stone-700 p-0.5"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Filter Category Tabs */}
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              {[
+                { id: 'all', label: 'Toutes les 114 Sourates' },
+                { id: 'favorites', label: `❤️ Mes Favoris (${bookmarkedSurahs.length})` },
+                { id: 'Meccan', label: '🕋 Sourates Mecquoises' },
+                { id: 'Medinan', label: '🕌 Sourates Médinoises' },
+                { id: 'juz_amma', label: '✨ Juz \'Amma (78-114)' },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => setAudioFilter(tab.id as any)}
+                  className={`px-4 py-2 rounded-xl font-bold transition-all ${
+                    audioFilter === tab.id
+                      ? 'bg-teal-900 text-white shadow-sm'
+                      : 'bg-stone-100 text-stone-600 hover:bg-stone-200 hover:text-stone-900'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {/* 114 Audio Surah Cards Grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+              {filteredAudioSurahs.map((surah) => {
+                const isCurrent = audioSurahNumber === surah.number && isFullSurahPlaying;
+                const isFav = bookmarkedSurahs.includes(surah.number);
+
+                return (
+                  <div
+                    key={`audio-surah-${surah.number}`}
+                    className={`p-5 rounded-3xl border transition-all space-y-3 flex flex-col justify-between ${
+                      isCurrent
+                        ? 'bg-amber-500/10 border-amber-400/80 shadow-md ring-2 ring-amber-400/40'
+                        : 'bg-stone-50/70 hover:bg-white border-stone-200/90 hover:border-amber-300 hover:shadow-sm'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-2xl bg-teal-950 text-amber-400 flex items-center justify-center font-serif font-bold text-sm shrink-0 border border-teal-800">
+                          {surah.number}
+                        </div>
+                        <div>
+                          <h4 className="font-serif font-bold text-stone-900 text-sm">
+                            {surah.nameFrench}
+                          </h4>
+                          <span className="text-[11px] text-stone-500 font-medium">
+                            {surah.revelationType === 'Meccan' ? 'Mecquoise' : 'Médinoise'} • {surah.versesCount} v.
+                          </span>
+                        </div>
+                      </div>
+
+                      <button
+                        onClick={(e) => toggleSurahBookmark(surah.number, e)}
+                        className={`p-1.5 rounded-xl text-stone-400 hover:text-red-500 transition-colors ${
+                          isFav ? 'text-red-500' : ''
+                        }`}
+                        title="Ajouter aux favoris"
+                      >
+                        <Heart className={`w-4 h-4 ${isFav ? 'fill-current text-red-500' : ''}`} />
+                      </button>
+                    </div>
+
+                    <div className="text-right dir-rtl">
+                      <span className="font-arabic font-bold text-xl text-teal-950">
+                        {surah.nameArabic}
+                      </span>
+                    </div>
+
+                    <div className="pt-2 border-t border-stone-200/70 flex items-center justify-between gap-2">
+                      <button
+                        onClick={() => {
+                          setAudioSurahNumber(surah.number);
+                          playFullSurah(surah.number);
+                        }}
+                        className={`w-full py-2.5 px-4 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all ${
+                          isCurrent && isPlaying
+                            ? 'bg-amber-400 text-teal-950 shadow-xs'
+                            : 'bg-teal-900 hover:bg-teal-800 text-white'
+                        }`}
+                      >
+                        {isCurrent && isPlaying ? (
+                          <>
+                            <Pause className="w-3.5 h-3.5 fill-current" />
+                            <span>En cours d'écoute...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Play className="w-3.5 h-3.5 fill-current" />
+                            <span>Écouter la Sourate</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Persistent Audio Sticky Player Bar */}
+      {(currentPlayingIndex !== null || isFullSurahPlaying) && (
+        <div className="fixed bottom-4 left-4 right-4 md:left-auto md:right-8 md:w-[540px] bg-stone-900 text-white p-4 sm:p-5 rounded-[2rem] shadow-2xl border border-stone-700 z-50 space-y-2.5">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 overflow-hidden">
+              <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-amber-400 to-amber-500 text-teal-950 flex items-center justify-center font-bold text-xl shrink-0 shadow-sm">
+                🎙️
+              </div>
+              <div className="truncate">
+                <div className="text-xs text-amber-300 font-bold truncate flex items-center gap-1.5">
+                  <Radio className="w-3.5 h-3.5 text-emerald-400 animate-pulse shrink-0" />
+                  <span className="truncate">
+                    {isFullSurahPlaying
+                      ? `Sourate ${audioSurahInfo.nameFrench} (${audioSurahInfo.nameArabic})`
+                      : activeReadingMode === 'pages'
+                      ? `Page ${currentPage}`
+                      : selectedSurahInfo?.nameFrench}
+                  </span>
+                </div>
+                <div className="text-[11px] text-stone-300 font-medium truncate">
+                  Cheikh {selectedReciter.nameFr}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                onClick={() => {
+                  if (isFullSurahPlaying) {
+                    playFullSurah(Math.max(1, audioSurahNumber - 1));
+                  } else if (currentPlayingIndex !== null) {
+                    playVerseAtIndex(currentPlayingIndex - 1);
+                  }
+                }}
+                disabled={isFullSurahPlaying ? audioSurahNumber === 1 : currentPlayingIndex === 0}
+                className="p-2 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-300 disabled:opacity-30"
+              >
+                <SkipBack className="w-4 h-4" />
+              </button>
+
+              <button
+                onClick={togglePlayPause}
+                className="p-3 rounded-2xl bg-amber-400 text-teal-950 hover:bg-amber-300 font-bold shadow-sm"
+              >
+                {isPlaying ? <Pause className="w-5 h-5" /> : <Play className="w-5 h-5 fill-current" />}
+              </button>
+
+              <button
+                onClick={() => {
+                  if (isFullSurahPlaying) {
+                    playFullSurah(Math.min(114, audioSurahNumber + 1));
+                  } else if (currentPlayingIndex !== null) {
+                    playVerseAtIndex(currentPlayingIndex + 1);
+                  }
+                }}
+                disabled={isFullSurahPlaying ? audioSurahNumber === 114 : false}
+                className="p-2 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-300"
+              >
+                <SkipForward className="w-4 h-4" />
+              </button>
+
+              <button
+                onClick={() => setActiveReadingMode('audio')}
+                className="px-3 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-xs transition-colors flex items-center gap-1 ml-1"
+                title="Ouvrir le Studio Audio"
+              >
+                <Radio className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Studio</span>
+              </button>
+
+              <button
+                onClick={stopAudio}
+                className="p-2 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-400 hover:text-stone-100 ml-1"
+                title="Fermer le lecteur"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Mini progress line & seek timer */}
+          {duration > 0 && (
+            <div className="space-y-1 pt-1 border-t border-stone-800">
+              <input
+                type="range"
+                min="0"
+                max={duration}
+                step="0.1"
+                value={currentTime || 0}
+                onChange={handleSeekAudioTime}
+                className="w-full h-1.5 bg-stone-800 rounded-lg appearance-none cursor-pointer accent-amber-400 focus:outline-none"
+              />
+              <div className="flex justify-between text-[10px] font-mono text-stone-400">
+                <span>{formatAudioTime(currentTime)}</span>
+                <span>{formatAudioTime(duration)}</span>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Reciter Selection Modal */}
+      {showReciterModal && (
+        <div className="fixed inset-0 bg-stone-950/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-[2.5rem] p-6 sm:p-8 max-w-2xl w-full max-h-[85vh] overflow-y-auto shadow-2xl border border-stone-200 space-y-6">
+            <div className="flex items-center justify-between border-b border-stone-100 pb-4">
+              <div>
+                <h3 className="font-serif font-bold text-stone-900 text-xl flex items-center gap-2">
+                  <Users className="w-5 h-5 text-teal-700" />
+                  Choisir un Cheikh Récitateur
+                </h3>
+                <p className="text-xs text-stone-500 font-medium mt-0.5">
+                  {RECITERS_LIST.length} grands récitateurs du Saint Coran
+                </p>
+              </div>
+              <button
+                onClick={() => setShowReciterModal(false)}
+                className="p-2 rounded-2xl bg-stone-100 hover:bg-stone-200 text-stone-600 transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="relative">
+              <Search className="w-4 h-4 text-stone-400 absolute left-4 top-3.5" />
+              <input
+                type="text"
+                placeholder="Rechercher un Cheikh (ex: Sudais, Alafasy, Maher...)"
+                value={reciterSearchQuery}
+                onChange={(e) => setReciterSearchQuery(e.target.value)}
+                className="w-full pl-11 pr-4 py-3 bg-stone-50 border border-stone-200 rounded-2xl text-stone-900 text-sm focus:outline-none focus:border-teal-600 font-medium"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {filteredReciters.map((reciter) => {
+                const isSelected = reciter.id === selectedReciterId;
+                return (
+                  <button
+                    key={reciter.id}
+                    onClick={() => handleSelectReciter(reciter.id)}
+                    className={`p-4 rounded-3xl border text-left transition-all flex items-center justify-between ${
+                      isSelected
+                        ? 'bg-teal-900 border-teal-800 text-white shadow-md'
+                        : 'bg-stone-50 border-stone-200/90 hover:border-teal-600 text-stone-900'
+                    }`}
+                  >
+                    <div>
+                      <div className="font-serif font-bold text-sm">{reciter.nameFr}</div>
+                      <div className={`font-arabic text-sm mt-0.5 ${isSelected ? 'text-amber-300' : 'text-teal-900 font-bold'}`}>
+                        {reciter.nameAr}
+                      </div>
+                      {reciter.subtext && (
+                        <div className={`text-[11px] mt-1 ${isSelected ? 'text-teal-200' : 'text-stone-500'}`}>
+                          {reciter.subtext}
+                        </div>
+                      )}
+                    </div>
+                    {isSelected && (
+                      <div className="w-8 h-8 rounded-full bg-amber-400 text-teal-950 flex items-center justify-center font-bold">
+                        <Check className="w-4 h-4 stroke-[3]" />
+                      </div>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};  
