@@ -1,0 +1,41 @@
+name: Build Android APK
+on:
+  push:
+    branches: ["main", "master"]
+  workflow_dispatch:
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps
+      - name: Build web app
+        run: npx vite build
+      - name: Setup Capacitor
+        run: |
+          npm install --no-save --legacy-peer-deps @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          printf '{"appId":"com.sownour.quran","appName":"Al-Quran","webDir":"dist"}\n' > capacitor.config.json
+          npx cap add android
+          npx cap sync android
+      - name: Build Android APK
+        working-directory: android
+        run: |
+          echo "sdk.dir=${ANDROID_HOME:-$ANDROID_SDK_ROOT}" > local.properties
+          chmod +x gradlew
+          ./gradlew assembleDebug
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Al-Quran-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
